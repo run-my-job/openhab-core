@@ -37,59 +37,60 @@ env:
   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   PR_NUMBER: ${{ github.event.number || inputs.pr }}
   LABEL: ${{ github.event.label.name || inputs.label }}
-  BASE: ${{ github.event.pull_request.base.repo.full_name || github.event.repository.full_name }}
+  BASE: ${{ github.event.pull_request.base.repo.full_name || 
+    github.event.repository.full_name }}
 
 jobs:
   rebuild:
-    runs-on: ubuntu-latest
+    runs-on: puzl-ubuntu-latest
     steps:
-    - name: Info
-      env:
-        GITHUB: ${{ toJson(github) }}
-      run: |
-        echo "$GITHUB"
+      - name: Info
+        env:
+          GITHUB: ${{ toJson(github) }}
+        run: |
+          echo "$GITHUB"
 
-    - name: Checkout
-      if: ${{ github.head_ref == '' && env.LABEL == 'rebuild' }}
-      uses: actions/checkout@v4
-      with:
-        persist-credentials: false
+      - name: Checkout
+        if: ${{ github.head_ref == '' && env.LABEL == 'rebuild' }}
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
-    - name: Checkout merge
-      if: ${{ github.head_ref != '' && env.LABEL == 'rebuild' }}
-      uses: actions/checkout@v4
-      with:
-        ref: refs/pull/${{github.event.pull_request.number}}/merge
-        persist-credentials: false
+      - name: Checkout merge
+        if: ${{ github.head_ref != '' && env.LABEL == 'rebuild' }}
+        uses: actions/checkout@v4
+        with:
+          ref: refs/pull/${{github.event.pull_request.number}}/merge
+          persist-credentials: false
 
-    - name: List Jobs
-      if: ${{ env.LABEL == 'rebuild' }}
-      run: |
-        echo "Label: ${{ env.LABEL }}"
-        echo "PR: ${{ env.PR_NUMBER }}"
-        NUMBER=$(gh pr checks ${{ env.PR_NUMBER }} -R ${{ env.BASE }}|grep -v "^rebuild"| sed -E 's#.*/([0-9]+)/job/([0-9]+)#\1#'|grep -ve '[[:alpha:]]'|sort -nu|head -n3|xargs|tr '\n' ' ')
-        echo "Number of last 3 check jobs: $NUMBER"
-        echo "NUMBER=$NUMBER">>$GITHUB_ENV
+      - name: List Jobs
+        if: ${{ env.LABEL == 'rebuild' }}
+        run: |
+          echo "Label: ${{ env.LABEL }}"
+          echo "PR: ${{ env.PR_NUMBER }}"
+          NUMBER=$(gh pr checks ${{ env.PR_NUMBER }} -R ${{ env.BASE }}|grep -v "^rebuild"| sed -E 's#.*/([0-9]+)/job/([0-9]+)#\1#'|grep -ve '[[:alpha:]]'|sort -nu|head -n3|xargs|tr '\n' ' ')
+          echo "Number of last 3 check jobs: $NUMBER"
+          echo "NUMBER=$NUMBER">>$GITHUB_ENV
 
-    - name: Trigger Rebuild
-      if: ${{ env.LABEL == 'rebuild' }}
-      env:
-        PR: ${{ env.PR_NUMBER }}
-        NUMBER: ${{ env.NUMBER }}
-      run: |
-        if [ -z "$NUMBER" ]; then
-          echo "Error: Previous check run not found, cannot rebuild"
-          exit 1
-        fi
-        for i in $(echo $NUMBER|tr ' ' '\n'); do
-          echo   "Rebuilding PR #$i"
-          gh run rerun $i || true
-        done
+      - name: Trigger Rebuild
+        if: ${{ env.LABEL == 'rebuild' }}
+        env:
+          PR: ${{ env.PR_NUMBER }}
+          NUMBER: ${{ env.NUMBER }}
+        run: |
+          if [ -z "$NUMBER" ]; then
+            echo "Error: Previous check run not found, cannot rebuild"
+            exit 1
+          fi
+          for i in $(echo $NUMBER|tr ' ' '\n'); do
+            echo   "Rebuilding PR #$i"
+            gh run rerun $i || true
+          done
 
-    - name: Remove Label
-      if: ${{ always() && env.LABEL == 'rebuild' }}
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        PR: ${{ env.PR_NUMBER }}
-      run: |
-        gh pr edit $PR --remove-label rebuild
+      - name: Remove Label
+        if: ${{ always() && env.LABEL == 'rebuild' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ env.PR_NUMBER }}
+        run: |
+          gh pr edit $PR --remove-label rebuild

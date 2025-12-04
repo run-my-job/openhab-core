@@ -1,28 +1,17 @@
 name: CI
 
-on:
-  push:
-    branches:
-      - 'main'
-    paths-ignore:
-      - '.github/**/*.md'
-  pull_request:
-    branches:
-      - 'main'
-    paths-ignore:
-      - '.github/**/*.md'
-  workflow_dispatch:
+on: push
 
 jobs:
   build:
     strategy:
       fail-fast: false
       matrix:
-        java: [ '21' ]
-        maven: [ '3.9.10' ]
-        os: [ 'ubuntu-24.04' ]
+        java: ['21']
+        maven: ['3.9.10']
+        os: ['ubuntu-24.04']
     name: Build (Java ${{ matrix.java }}, ${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    runs-on: puzl-ubuntu-latest
     # typical duration is ~15min, set twice the amount as limit (default is 6h)
     timeout-minutes: 30
     steps:
@@ -77,7 +66,8 @@ jobs:
             -Dorg.slf4j.simpleLogger.log.org.apache.maven.cli.transfer.Slf4jMavenTransferListener=warn
 
       - name: Upload Build Log
-        if: ${{ always() && ((steps.build.outcome == 'success') || (steps.build.outcome == 'failure')) }}
+        if: ${{ always() && ((steps.build.outcome == 'success') || 
+          (steps.build.outcome == 'failure')) }}
         uses: actions/upload-artifact@v4
         with:
           name: build-log-java-${{ matrix.java }}-${{ matrix.os }}
@@ -104,11 +94,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-          type: [ 'SAT', 'JavaDoc' ]
-          java: [ '21' ]
-          os: [ 'ubuntu-24.04' ]
+        type: ['SAT', 'JavaDoc']
+        java: ['21']
+        os: ['ubuntu-24.04']
     name: ${{matrix.type}}
-    runs-on: ${{ matrix.os }}
+    runs-on: puzl-ubuntu-latest
     # typical duration is ~15min, set twice the amount as limit (default is 6h)
     timeout-minutes: 30
     env:
@@ -153,7 +143,9 @@ jobs:
       - name: JavaDoc
         if: ${{ matrix.type == 'javadoc' }}
         id: javadoc
-        run: './.github/scripts/maven-build -B -T 1.25C -U install javadoc:javadoc javadoc:aggregate -Dspotless.check.skip=true -Dmaven.test.skip -Dfeatures.verify.skip=true -DskipChecks'
+        run: './.github/scripts/maven-build -B -T 1.25C -U install javadoc:javadoc
+          javadoc:aggregate -Dspotless.check.skip=true -Dmaven.test.skip -Dfeatures.verify.skip=true
+          -DskipChecks'
 
       - name: Upload JavaDoc
         if: ${{ always() && (steps.javadoc.outcome == 'success') }}
@@ -165,17 +157,20 @@ jobs:
       - name: Static Code Analysis
         if: ${{ matrix.type == 'sat' }}
         id: sat
-        run: './.github/scripts/maven-build install -B -T 1.25C -U -Dspotless.check.skip=true -Dmaven.test.skip -Dfeatures.verify.skip=true'
+        run: './.github/scripts/maven-build install -B -T 1.25C -U -Dspotless.check.skip=true
+          -Dmaven.test.skip -Dfeatures.verify.skip=true'
 
       - name: Upload SAT Summary Report
-        if: ${{ always() && ((steps.sat.outcome == 'success') || (steps.sat.outcome == 'failure')) }}
+        if: ${{ always() && ((steps.sat.outcome == 'success') || 
+          (steps.sat.outcome == 'failure')) }}
         uses: actions/upload-artifact@v4
         with:
           name: sat-summary-report
           path: target/summary_report.html
 
       - name: Report SAT Errors as Annotations
-        if: ${{ matrix.java == '21' && always() && ((steps.sat.outcome == 'success') || (steps.sat.outcome == 'failure')) }}
+        if: ${{ matrix.java == '21' && always() && ((steps.sat.outcome == 
+          'success') || (steps.sat.outcome == 'failure')) }}
         uses: ghys/checkstyle-github-action@main
         with:
           title: CheckStyle Violations
